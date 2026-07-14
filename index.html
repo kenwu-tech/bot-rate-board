@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>臺灣銀行 牌告匯率・利率</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EFF1EC;
+    --bar:#DCE7D8;
+    --ink:#1B1F1A;
+    --ink-soft:#6E7469;
+    --bot-green:#14532D;
+    --seal:#B3321F;
+    --rule:#C3C9BE;
+    --up:#14532D;
+    --down:#B3321F;
+    --mono:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --sans:"Noto Sans TC", system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    --serif:"Noto Serif TC", "Songti TC", serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--paper);color:var(--ink);
+    font-family:var(--sans);font-size:15px;line-height:1.5;
+    padding:24px 16px 64px;-webkit-font-smoothing:antialiased;
+  }
+  .sheet{
+    max-width:1040px;margin:0 auto;background:#fff;
+    border:1px solid var(--rule);
+    box-shadow:0 1px 0 var(--rule), 0 12px 32px -24px rgba(27,31,26,.5);
+  }
+
+  .masthead{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:24px;
+    padding:22px 24px 18px;border-bottom:3px double var(--bot-green);
+  }
+  h1{
+    font-family:var(--serif);font-weight:900;font-size:27px;
+    letter-spacing:.06em;color:var(--bot-green);line-height:1.25;
+  }
+  .kicker{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--ink-soft);margin-top:6px;
+  }
+  .seal{
+    flex:none;width:112px;height:112px;transform:rotate(-7deg);
+    border:2.5px solid var(--seal);border-radius:6px;color:var(--seal);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    text-align:center;opacity:.92;
+  }
+  .seal b{font-family:var(--serif);font-weight:700;font-size:15px;letter-spacing:.18em;line-height:1.3}
+  .seal .t{font-family:var(--mono);font-size:12px;font-weight:600}
+  .seal .d{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em}
+  .seal.pending{opacity:.28;filter:grayscale(1)}
+
+  .controls{
+    display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+    padding:12px 24px;border-bottom:1px solid var(--rule);background:#FBFCFA;
+  }
+  .tabs{display:flex;border:1px solid var(--bot-green)}
+  .tab{
+    font:500 13px/1.4 var(--sans);padding:7px 16px;letter-spacing:.04em;
+    background:transparent;color:var(--bot-green);border:0;cursor:pointer;
+  }
+  .tab+.tab{border-left:1px solid var(--bot-green)}
+  .tab[aria-selected="true"]{background:var(--bot-green);color:#fff}
+  .tab:focus-visible{outline:2px solid var(--seal);outline-offset:2px}
+  #q{
+    flex:1;min-width:130px;max-width:220px;
+    font:400 13px/1 var(--sans);padding:8px 10px;
+    border:1px solid var(--rule);background:#fff;color:var(--ink);
+  }
+  #q:focus{outline:2px solid var(--bot-green);outline-offset:-1px}
+  .spacer{flex:1}
+  .status{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;color:var(--ink-soft)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ink-soft);flex:none}
+  .dot.live{background:var(--up);animation:pulse 2s ease-in-out infinite}
+  .dot.err{background:var(--down)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  .btn{
+    font:500 12.5px/1 var(--sans);padding:8px 14px;cursor:pointer;
+    background:#fff;color:var(--ink);border:1px solid var(--rule);
+  }
+  .btn:hover{border-color:var(--bot-green);color:var(--bot-green)}
+  .btn:focus-visible{outline:2px solid var(--seal);outline-offset:2px}
+  .btn[disabled]{opacity:.45;cursor:default}
+
+  .pane{display:none}
+  .pane.on{display:block}
+  .wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  thead th{
+    font:700 11px/1.4 var(--sans);letter-spacing:.12em;color:var(--bot-green);
+    text-align:right;white-space:nowrap;padding:11px 14px;
+    border-bottom:2px solid var(--bot-green);background:#fff;position:sticky;top:0;
+  }
+  thead th:first-child{text-align:left}
+  tbody tr:nth-child(odd){background:var(--bar)}
+  tbody td{
+    padding:9px 14px;text-align:right;white-space:nowrap;
+    border-bottom:1px solid rgba(195,201,190,.55);
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+    font-size:14.5px;letter-spacing:-.01em;
+  }
+  tbody td:first-child{text-align:left;font-family:var(--sans);font-size:14px}
+  .code{font-family:var(--mono);font-weight:600;letter-spacing:.05em;margin-right:9px}
+  .zh{color:var(--ink-soft);font-size:13px}
+  .flag{margin-right:7px}
+  .na{color:var(--ink-soft)}
+  .mark{display:inline-block;width:12px;margin-left:6px;font-size:11px}
+  .mark.up{color:var(--up)}
+  .mark.down{color:var(--down)}
+  @keyframes tick{from{background:rgba(20,83,45,.22)}to{background:transparent}}
+  @keyframes tickd{from{background:rgba(179,50,31,.22)}to{background:transparent}}
+  td.f-up{animation:tick 1.4s ease-out}
+  td.f-down{animation:tickd 1.4s ease-out}
+
+  #irBox table{font-size:13.5px}
+  #irBox th{
+    font:700 11px/1.4 var(--sans);letter-spacing:.1em;color:var(--bot-green);
+    border-bottom:2px solid var(--bot-green);padding:11px 14px;text-align:left;
+  }
+  #irBox td{
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+    padding:9px 14px;text-align:left;border-bottom:1px solid rgba(195,201,190,.55);
+  }
+  #irBox tbody tr:nth-child(odd){background:var(--bar)}
+  #irBox a{color:var(--bot-green);text-decoration:none;border-bottom:1px dotted var(--bot-green)}
+
+  .msg{padding:38px 24px;text-align:center;color:var(--ink-soft);font-size:13.5px;line-height:1.9}
+  .msg b{color:var(--seal)}
+  .msg code{font-family:var(--mono);font-size:12px;background:var(--bar);padding:2px 6px}
+
+  footer{
+    max-width:1040px;margin:14px auto 0;
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;
+    color:var(--ink-soft);line-height:1.9;
+  }
+  @media (max-width:640px){
+    h1{font-size:21px}
+    .seal{width:84px;height:84px}
+    .seal b{font-size:12px}.seal .t{font-size:10px}.seal .d{font-size:8px}
+    .masthead,.controls{padding-left:14px;padding-right:14px}
+    tbody td,thead th{padding:8px 10px}
+    .zh{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none !important}}
+</style>
+</head>
+<body>
+
+<div class="sheet">
+  <header class="masthead">
+    <div>
+      <h1>臺灣銀行　牌告匯率・利率</h1>
+      <div class="kicker">Bank of Taiwan · Rate Board</div>
+    </div>
+    <div class="seal pending" id="seal" title="台銀牌價最新掛牌時間（非本頁抓取時間）">
+      <b>掛牌</b>
+      <span class="t" id="sealTime">--:--</span>
+      <span class="d" id="sealDate">----/--/--</span>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="tabs" role="tablist">
+      <button class="tab" id="tabFx" role="tab" aria-selected="true">即期匯率</button>
+      <button class="tab" id="tabIr" role="tab" aria-selected="false">臺幣存款利率</button>
+    </div>
+    <input id="q" type="search" placeholder="篩選幣別　USD / 日圓" autocomplete="off" aria-label="篩選幣別">
+    <div class="spacer"></div>
+    <div class="status" aria-live="polite"><span class="dot" id="dot"></span><span id="stat">連線中</span></div>
+    <button class="btn" id="reload">立即更新</button>
+  </div>
+
+  <section class="pane on" id="paneFx" role="tabpanel">
+    <div class="wrap">
+      <table>
+        <thead><tr>
+          <th>幣別</th><th>現金買入</th><th>現金賣出</th><th>即期買入</th><th>即期賣出</th>
+        </tr></thead>
+        <tbody id="fxBody">
+          <tr><td colspan="5"><div class="msg">讀取臺灣銀行牌告中……</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="pane" id="paneIr" role="tabpanel">
+    <div class="wrap" id="irBox">
+      <div class="msg">讀取牌告利率中……</div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  資料來源　臺灣銀行 rate.bot.com.tw（/xrt 牌告頁為主，/xrt/flcsv 官方 CSV 為備援）<br>
+  匯率每 60 秒輪詢，存款利率每 30 分鐘輪詢。掛牌時間以台銀頁面所載為準；本頁僅供參考，實際交易以臺銀牌價為準。
+</footer>
+
+<script>
+/* =========================================================================
+   設定
+   台銀不送 CORS 標頭，瀏覽器無法直連，必須經代理：
+     'local'      → 本機 bot-proxy.py（無第三方，建議）
+     'allorigins' → 公用代理（免安裝）
+     'auto'       → local 與兩次並發 allorigins 同時搶答，取最快成功者
+   （corsproxy.io 已於免費方案停用非 localhost 存取，一律回 403，故移除）
+   ========================================================================= */
+const PROXY       = 'auto';
+const LOCAL_PROXY = 'http://127.0.0.1:8787/?url=';
+const FX_MS = 60_000;
+const IR_MS = 1_800_000;
+
+const SRC_FX_HTML = 'https://rate.bot.com.tw/xrt?Lang=zh-TW';        // 主來源：含牌價、中文幣名、掛牌時間
+const SRC_FX_CSV  = 'https://rate.bot.com.tw/xrt/flcsv/0/day';       // 備援
+const SRC_IR      = 'https://rate.bot.com.tw/twd?Lang=zh-TW';
+
+const FLAG = {
+  USD:'🇺🇸',HKD:'🇭🇰',GBP:'🇬🇧',AUD:'🇦🇺',CAD:'🇨🇦',SGD:'🇸🇬',CHF:'🇨🇭',JPY:'🇯🇵',
+  ZAR:'🇿🇦',SEK:'🇸🇪',NZD:'🇳🇿',THB:'🇹🇭',PHP:'🇵🇭',IDR:'🇮🇩',EUR:'🇪🇺',KRW:'🇰🇷',
+  VND:'🇻🇳',MYR:'🇲🇾',CNY:'🇨🇳'
+};
+const CH = {  // 僅 CSV 備援時使用；主來源直接取台銀頁面的中文名
+  USD:'美元',HKD:'港幣',GBP:'英鎊',AUD:'澳幣',CAD:'加拿大幣',SGD:'新加坡幣',CHF:'瑞士法郎',
+  JPY:'日圓',ZAR:'南非幣',SEK:'瑞典幣',NZD:'紐西蘭幣',THB:'泰銖',PHP:'菲律賓披索',
+  IDR:'印尼盾',EUR:'歐元',KRW:'韓元',VND:'越南盾',MYR:'馬來幣',CNY:'人民幣'
+};
+
+/* ---------- 工具 ---------- */
+const esc = s => String(s).replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 有效牌價字串：純數字。'-'、'0'、空字串代表台銀未掛牌
+const isRate = s => /^\d+(\.\d+)?$/.test(s) && parseFloat(s) > 0;
+
+/* ---------- 代理鏈 ---------- */
+function chain(url){
+  // cache-buster：公用代理（allorigins 等）會快取回應，附時間戳強制回源。台銀忽略未知參數。
+  const busted = url + (url.includes('?') ? '&' : '?') + '_cb=' + Date.now();
+  const enc = encodeURIComponent(busted);
+  const local = LOCAL_PROXY + enc;
+  const allorigins = 'https://api.allorigins.win/raw?url=' + enc;
+  if (PROXY === 'local') return [local];
+  if (PROXY === 'allorigins') return [allorigins];
+  // allorigins 常見瞬斷／逾時（實測約 1/3 機率），並發打兩次以提高單輪成功率，
+  // 與 local 一起用 Promise.any 搶答，取最快成功者，不再依序排隊等逾時。
+  return [local, allorigins, allorigins];
+}
+async function fetchOne(u, mustContain, timeoutMs){
+  const ctl = new AbortController();
+  const t = setTimeout(()=>ctl.abort(), timeoutMs);
+  try{
+    const r = await fetch(u, {signal:ctl.signal, cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const txt = await r.text();
+    // 內容驗證：公用代理／台銀防爬驗證頁常以 200 回傳非目標內容，長度檢查不夠，須驗特徵字串
+    if (!txt || (mustContain && !txt.includes(mustContain))) throw new Error('回應非台銀資料');
+    return txt;
+  } finally { clearTimeout(t); }
+}
+async function grab(url, mustContain){
+  const attempts = chain(url).map(u => fetchOne(u, mustContain, 12000));
+  try{
+    return await Promise.any(attempts);
+  }catch(agg){
+    const errs = agg && agg.errors ? agg.errors : [agg];
+    throw errs[errs.length - 1] || new Error('全部代理皆失敗');
+  }
+}
+
+/* ---------- 狀態列 ---------- */
+const dot = document.getElementById('dot');
+const stat = document.getElementById('stat');
+function setStat(kind, text){
+  dot.className = 'dot' + (kind ? ' ' + kind : '');
+  stat.textContent = text;
+}
+
+/* ---------- 匯率：主來源 /xrt（data-table 屬性定位，不猜欄位順序） ---------- */
+function parseXrtHtml(html){
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const rows = [];
+  doc.querySelectorAll('table tbody tr').forEach(tr=>{
+    const cur = tr.querySelector('td[data-table="幣別"], td.currency');
+    if (!cur) return;
+    const m = cur.textContent.replace(/\s+/g,' ').match(/([^\s(]+)\s*\(([A-Z]{3})\)/);
+    if (!m) return;
+    const cell = name => {
+      const td = tr.querySelector(`td[data-table="${name}"]`);
+      return td ? td.textContent.trim() : '';
+    };
+    rows.push({
+      code: m[2], zh: m[1],
+      cashBuy:  cell('本行現金買入'),
+      cashSell: cell('本行現金賣出'),
+      spotBuy:  cell('本行即期買入'),
+      spotSell: cell('本行即期賣出'),
+    });
+  });
+  // 掛牌時間：頁面「牌價最新掛牌時間」附近的 yyyy/mm/dd hh:mm
+  const tm = html.match(/(\d{4})\/(\d{2})\/(\d{2})[^\d]{0,20}(\d{2}:\d{2})/);
+  return { rows, time: tm ? { date:`${tm[1]}/${tm[2]}/${tm[3]}`, hm:tm[4] } : null };
+}
+
+/* ---------- 匯率：備援 /xrt/flcsv ----------
+   CSV 列結構：幣別, 本行買入, 現金, 即期, 遠期10~180天, 本行賣出, 現金, 即期, 遠期…
+   以「本行買入／本行賣出」標籤字串定位，不依賴數值欄位順序（v1 在這裡把遠期
+   匯率誤植為即期／賣出牌價——濾數值取前四個是錯的）。 */
+function parseCsv(csv){
+  const out = [];
+  for (const line of csv.split(/\r?\n/)){
+    const f = line.split(',').map(s=>s.trim());
+    if (!/^[A-Z]{3}$/.test(f[0])) continue;
+    const iB = f.indexOf('本行買入'), iS = f.indexOf('本行賣出');
+    let cashBuy, spotBuy, cashSell, spotSell;
+    if (iB > -1 && iS > -1){
+      cashBuy = f[iB+1]; spotBuy = f[iB+2];
+      cashSell = f[iS+1]; spotSell = f[iS+2];
+    } else {
+      // 標籤缺失時退而求其次：買賣兩側各佔數值欄的一半（現金、即期、遠期×7）
+      const n = f.slice(1).filter(x=>/^\d+(\.\d+)?$/.test(x));
+      if (n.length < 4 || n.length % 2 !== 0) continue;
+      const h = n.length / 2;
+      cashBuy = n[0]; spotBuy = n[1]; cashSell = n[h]; spotSell = n[h+1];
+    }
+    out.push({ code:f[0], zh:CH[f[0]]||'', cashBuy, spotBuy, cashSell, spotSell });
+  }
+  return out;
+}
+
+/* ---------- 匯率渲染 ---------- */
+let rows = [];
+let prev = {};   // 上一輪即期買入（數值），用於漲跌標記
+const fxBody = document.getElementById('fxBody');
+
+function render(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const list = rows.filter(r =>
+    !q || r.code.toLowerCase().includes(q) || (r.zh||'').includes(q));
+
+  if (!list.length){
+    fxBody.innerHTML = '<tr><td colspan="5"><div class="msg">沒有符合的幣別。</div></td></tr>';
+    return;
+  }
+  fxBody.innerHTML = list.map(r=>{
+    const old = prev[r.code];
+    const now = isRate(r.spotBuy) ? parseFloat(r.spotBuy) : null;
+    const d = (old == null || now == null) ? 0 : Math.sign(now - old);
+    const mark = d > 0 ? '<span class="mark up">▲</span>'
+               : d < 0 ? '<span class="mark down">▼</span>'
+               : '<span class="mark"></span>';
+    const cls = d > 0 ? ' class="f-up"' : d < 0 ? ' class="f-down"' : '';
+    // 牌價原字串照登，不重新格式化位數
+    const cell = v => isRate(v) ? esc(v) : '<span class="na">—</span>';
+    return `<tr>
+      <td><span class="flag">${FLAG[r.code]||'🏳️'}</span><span class="code">${esc(r.code)}</span><span class="zh">${esc(r.zh||'')}</span></td>
+      <td>${cell(r.cashBuy)}</td>
+      <td>${cell(r.cashSell)}</td>
+      <td${cls}>${cell(r.spotBuy)}${mark}</td>
+      <td>${cell(r.spotSell)}</td>
+    </tr>`;
+  }).join('');
+}
+
+let fxBusy = false;   // 防重入：代理逾時鏈最長可達 36 秒，可能與下一輪輪詢重疊
+async function loadFx(){
+  if (fxBusy) return;
+  fxBusy = true;
+  document.getElementById('reload').disabled = true;
+  try{
+    setStat('', '更新中…');
+    let next = [], time = null;
+    try{
+      const html = await grab(SRC_FX_HTML, 'data-table');
+      ({ rows: next, time } = parseXrtHtml(html));
+    }catch(_){ /* 主來源失敗，落到 CSV */ }
+    if (!next.length){
+      const csv = await grab(SRC_FX_CSV, '本行買入');
+      next = parseCsv(csv);
+    }
+    if (!next.length) throw new Error('資料無法解析');
+
+    rows = next;
+    render();
+    prev = Object.fromEntries(
+      rows.filter(r=>isRate(r.spotBuy)).map(r=>[r.code, parseFloat(r.spotBuy)]));
+
+    if (time){
+      document.getElementById('sealDate').textContent = time.date;
+      document.getElementById('sealTime').textContent = time.hm;
+      document.getElementById('seal').classList.remove('pending');
+    }
+    setStat('live', '已更新 ' + new Date().toLocaleTimeString('zh-TW', {hour12:false}));
+  }catch(e){
+    setStat('err', '更新失敗');
+    if (!rows.length){
+      fxBody.innerHTML = `<tr><td colspan="5"><div class="msg">
+        <b>無法連上臺灣銀行。</b><br>
+        台銀不提供 CORS 標頭，必須經代理取得資料。<br>
+        若公用代理被擋，請執行 <code>python3 bot-proxy.py</code>，
+        並將本檔上方 <code>PROXY</code> 改為 <code>'local'</code>。<br>
+        錯誤：${esc(e.message)}
+      </div></td></tr>`;
+    }
+  }finally{
+    fxBusy = false;
+    document.getElementById('reload').disabled = false;
+  }
+}
+
+/* ---------- 臺幣存款利率：沿用台銀原表結構（含 rowspan），消毒後掛載 ---------- */
+function sanitize(root){
+  root.querySelectorAll('script,style,iframe,object,embed,link,form,input,button,.visible-phone,.hidden-computer')
+      .forEach(e=>e.remove());
+  root.querySelectorAll('*').forEach(el=>{
+    for (const a of [...el.attributes]){
+      const n = a.name.toLowerCase();
+      if (n.startsWith('on') || n === 'style'){ el.removeAttribute(a.name); continue; }
+      if (n === 'href'){
+        const v = a.value.trim();
+        if (/^javascript:/i.test(v)) el.removeAttribute('href');
+        else {
+          if (v.startsWith('/')) el.setAttribute('href', 'https://rate.bot.com.tw' + v);
+          el.setAttribute('target', '_blank');
+          el.setAttribute('rel', 'noopener');
+        }
+      }
+    }
+  });
+}
+
+const irBox = document.getElementById('irBox');
+let irBusy = false;
+async function loadIr(){
+  if (irBusy) return;
+  irBusy = true;
+  try{
+    const html = await grab(SRC_IR, '牌告');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const t = doc.querySelector('table.table-striped') || doc.querySelector('table');
+    if (!t) throw new Error('找不到利率表');
+    sanitize(t);
+    irBox.innerHTML = '';
+    irBox.appendChild(t);
+  }catch(e){
+    if (!irBox.querySelector('table')){
+      irBox.innerHTML = `<div class="msg"><b>利率讀取失敗。</b><br>錯誤：${esc(e.message)}</div>`;
+    }
+  }finally{ irBusy = false; }
+}
+
+/* ---------- 分頁 ---------- */
+const tabFx = document.getElementById('tabFx');
+const tabIr = document.getElementById('tabIr');
+function show(which){
+  const fx = which === 'fx';
+  tabFx.setAttribute('aria-selected', fx);
+  tabIr.setAttribute('aria-selected', !fx);
+  document.getElementById('paneFx').classList.toggle('on', fx);
+  document.getElementById('paneIr').classList.toggle('on', !fx);
+  document.getElementById('q').style.visibility = fx ? 'visible' : 'hidden';
+}
+tabFx.onclick = ()=>show('fx');
+tabIr.onclick = ()=>show('ir');
+
+/* ---------- 啟動 ---------- */
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('reload').onclick = ()=>{ loadFx(); loadIr(); };
+
+loadFx();
+loadIr();
+setInterval(loadFx, FX_MS);
+setInterval(loadIr, IR_MS);
+document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) loadFx(); });
+</script>
+</body>
+</html>
