@@ -238,17 +238,22 @@ const esc = s => String(s).replace(/[&<>"']/g,
 const isRate = s => /^\d+(\.\d+)?$/.test(s) && parseFloat(s) > 0;
 
 /* ---------- 代理鏈 ---------- */
+// 只有在本機開發環境才試 local proxy；
+// 在 GitHub Pages 等公開網址上跳過，避免 Chrome 跳出「存取本機裝置」安全警告。
+const IS_LOCAL = location.protocol === 'file:' ||
+                 location.hostname === 'localhost' ||
+                 location.hostname === '127.0.0.1';
+
 function chain(url){
-  // cache-buster：公用代理（allorigins 等）會快取回應，附時間戳強制回源。台銀忽略未知參數。
-  const busted = url + (url.includes('?') ? '&' : '?') + '_cb=' + Date.now();
-  const enc = encodeURIComponent(busted);
-  const local = LOCAL_PROXY + enc;
-  const allorigins = 'https://api.allorigins.win/raw?url=' + enc;
-  if (PROXY === 'local') return [local];
-  if (PROXY === 'allorigins') return [allorigins];
-  // allorigins 常見瞬斷／逾時（實測約 1/3 機率），並發打兩次以提高單輪成功率，
-  // 與 local 一起用 Promise.any 搶答，取最快成功者，不再依序排隊等逾時。
-  return [local, allorigins, allorigins];
+  // 兩個 allorigins 請求用不同 cache-buster，確保 allorigins 不把它們視為同一請求。
+  const ts = Date.now();
+  const bust = n => encodeURIComponent(url + (url.includes('?') ? '&' : '?') + '_cb=' + (ts + n));
+  const ao1 = 'https://api.allorigins.win/raw?url=' + bust(0);
+  const ao2 = 'https://api.allorigins.win/raw?url=' + bust(1);
+  if (PROXY === 'local')      return [LOCAL_PROXY + bust(0)];
+  if (PROXY === 'allorigins') return [ao1, ao2];
+  // auto：本機環境加入 local proxy 一起搶答；公開網址只用 allorigins 兩路並發
+  return IS_LOCAL ? [LOCAL_PROXY + bust(0), ao1, ao2] : [ao1, ao2];
 }
 async function fetchOne(u, mustContain, timeoutMs){
   const ctl = new AbortController();
@@ -263,13 +268,19 @@ async function fetchOne(u, mustContain, timeoutMs){
   } finally { clearTimeout(t); }
 }
 async function grab(url, mustContain){
-  const attempts = chain(url).map(u => fetchOne(u, mustContain, 12000));
-  try{
-    return await Promise.any(attempts);
-  }catch(agg){
-    const errs = agg && agg.errors ? agg.errors : [agg];
-    throw errs[errs.length - 1] || new Error('全部代理皆失敗');
+  // 最多重試 2 次（應對 allorigins 間歇性 408），每次失敗後等 1.5 秒再試
+  const MAX = 2;
+  let lastErr;
+  for (let i = 0; i <= MAX; i++){
+    if (i > 0) await new Promise(r => setTimeout(r, 1500));
+    try{
+      return await Promise.any(chain(url).map(u => fetchOne(u, mustContain, 12000)));
+    }catch(agg){
+      const errs = agg && agg.errors ? agg.errors : [agg];
+      lastErr = errs[errs.length - 1] || new Error('全部代理皆失敗');
+    }
   }
+  throw lastErr;
 }
 
 /* ---------- 狀態列 ---------- */
